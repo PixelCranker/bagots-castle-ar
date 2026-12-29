@@ -38,7 +38,7 @@ VERSION = 3
 STOREYS = 3          # board says "about four storeys": read as 3 floors + the roof level  ASSUMPTION
 STOREY = 4.8         # 3 x 4.8 m keeps the same 14.4 m wall height as 4 x 3.6 m          ASSUMPTION
 WALL_TOP = STOREY * STOREYS          # 14.4 m: roof / wall-walk level
-CORBEL_PROJ = 0.45   # parapet oversails the wall on an arched corbel table          DRAWING / ASSUMPTION
+CORBEL_PROJ = 0.3    # parapet oversails the wall on a plain stepped moulding        DRAWING / ASSUMPTION
 PARAPET_T = 0.6      # parapet thickness
 PARAPET_H = 1.0      # breastwork height above the wall walk
 MERLON_H = 0.9
@@ -49,6 +49,7 @@ TURRET_R = 2.25                      # stair turret radius (4.5 m across)       
 TURRET_Y = HY - 5.8                  # where the cross wall meets the west wall      EVIDENCE (map)
 TURRET_TOP = 18.8                    # rises above the parapet                        ASSUMPTION (board drawing)
 TURRET_CAP_H = 3.0
+TURRET_DOOR_W, TURRET_DOOR_H = 0.9, 2.1  # doorway from the stair onto the roof        ASSUMPTION
 
 DOOR_Y = 0.0                         # ground-floor door, centred on the east wall     EVIDENCE (board: entered from east)
 DOOR_W, DOOR_H = 1.4, 2.8
@@ -402,41 +403,11 @@ st.box(-HX - 0.12, -HY - 0.12, 0.5, HX + 0.12, HY + 0.12, 0.7)
 for k in range(1, STOREYS):
     z = k * STOREY
     st.box(-HX - 0.08, -HY - 0.08, z, HX + 0.08, HY + 0.08, z + 0.15)
-# Arched corbel table carrying the oversailing parapet (the band of small arches under the
-# battlements in the board's drawing). A solid band is built here; the arches are cut out of
-# its underside further down, leaving corbels between them, each with a short tail below.
+# Plain stepped moulding carrying the slightly oversailing parapet, as simple as the
+# projecting band under the battlements in the board's drawing
 zc = WALL_TOP - 0.4
-TABLE_H = 0.8                 # depth of the arched band
-ARCH_SPAN = 1.2               # corbel spacing
-CORBEL_W = 0.34
-zb = zc - TABLE_H
-st.box(-OX, -OY, zb, OX, OY, WALL_TOP)
-
-
-def facade_box(acc, face, s0, s1, out0, out1, z0, z1):
-    """Box on a facade: s along the wall, 'out' measured outwards from the wall face."""
-    if face == "S":
-        acc.box(s0, -HY - out1, z0, s1, -HY - out0, z1)
-    elif face == "N":
-        acc.box(s0, HY + out0, z0, s1, HY + out1, z1)
-    elif face == "W":
-        acc.box(-HX - out1, s0, z0, -HX - out0, s1, z1)
-    else:
-        acc.box(HX + out0, s0, z0, HX + out1, s1, z1)
-
-
-ARCHES = []   # (facade, centre, clear width) for the cutter stage
-for face, half in (("S", HX), ("N", HX), ("W", HY), ("E", HY)):
-    n = max(2, round(2 * half / ARCH_SPAN))
-    step = 2 * half / n
-    for k in range(n + 1):
-        p = -half + k * step
-        facade_box(st, face, p - CORBEL_W / 2 + 0.03, p + CORBEL_W / 2 - 0.03, -0.05, CORBEL_PROJ - 0.12, zb - 0.32, zb)
-        if k < n:
-            c = p + step / 2
-            if face == "W" and abs(c - TURRET_Y) < TURRET_R + 0.7:
-                continue          # the stair turret rises through here
-            ARCHES.append((face, c, step - CORBEL_W))
+st.box(-OX, -OY, zc, OX, OY, WALL_TOP)                                          # main band
+st.box(-HX - CORBEL_PROJ / 2, -HY - CORBEL_PROJ / 2, zc - 0.25, HX + CORBEL_PROJ / 2, HY + CORBEL_PROJ / 2, zc)  # step below
 # Parapet breastwork + merlons
 zp0, zp1 = WALL_TOP, WALL_TOP + PARAPET_H
 st.box(-OX, -OY, zp0, OX, -OY + PARAPET_T, zp1)            # south
@@ -497,6 +468,10 @@ for ang, z in ((-35, 2.2), (25, 5.6), (-20, 10.4), (35, 12.6), (0, 15.9)):
     o = (TX + d.x * TURRET_R, TURRET_Y + d.y * TURRET_R, z)
     win.prism(rect_profile(0.18, 0.9), -0.4, 0.5, frame(o, (-d.y, d.x, 0), (-d.x, -d.y, 0)))
 
+# Doorway from the top of the spiral stair out onto the roof (east side of the turret)
+win.prism(pointed_profile(TURRET_DOOR_W, TURRET_DOOR_H), -0.4, 0.7,
+          frame((TX + TURRET_R, TURRET_Y, WALL_TOP + 0.05), (0, 1, 0), (-1, 0, 0)))
+
 # Slots above the door that the drawbridge chains run through
 for dy in (-BRIDGE_W / 2 + 0.1, BRIDGE_W / 2 - 0.1):
     win.prism(rect_profile(0.18, 0.3), -0.4, 0.6, facade("E", DOOR_Y + dy, DOOR_H + 1.95))
@@ -511,13 +486,7 @@ rec = Acc()
 rec.prism(rect_profile(BRIDGE_W + 0.3, DOOR_H + 1.7), -0.4, 0.2, facade("E", DOOR_Y, 0.0))
 recess = rec.to_object("RecessCutter", [MAT["stone"]])
 
-# Arches cut into the underside of the corbel table (outside the wall face only)
-arc = Acc()
-for face, c, width in ARCHES:
-    arc.prism(round_arch_profile(width, TABLE_H - 0.28), -(CORBEL_PROJ + 0.3), -0.01, facade(face, c, zb - 0.01))
-arches = arc.to_object("ArchCutter", [MAT["stone"]])
-
-for cutter in (windows, doors, recess, arches):
+for cutter in (windows, doors, recess):
     mod = stone.modifiers.new(cutter.name, "BOOLEAN")
     mod.operation = "DIFFERENCE"
     mod.solver = "EXACT"
@@ -595,7 +564,7 @@ stone.modifiers.clear()
 old = stone.data
 stone.data = me
 bpy.data.meshes.remove(old)
-for ob in (windows, doors, recess, arches):
+for ob in (windows, doors, recess):
     bpy.data.objects.remove(ob, do_unlink=True)
 
 
