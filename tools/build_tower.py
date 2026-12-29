@@ -34,11 +34,11 @@ os.makedirs(TEX, exist_ok=True)
 # ---------------------------------------------------------------------------
 HX = 15.8 / 2        # half external width E-W   (12.8 internal + 2 x 1.5 walls)   EVIDENCE
 HY = 19.1 / 2        # half external length N-S  (16.1 internal + 2 x 1.5 walls)   EVIDENCE
-VERSION = 2
+VERSION = 3
 STOREYS = 3          # board says "about four storeys": read as 3 floors + the roof level  ASSUMPTION
 STOREY = 4.8         # 3 x 4.8 m keeps the same 14.4 m wall height as 4 x 3.6 m          ASSUMPTION
 WALL_TOP = STOREY * STOREYS          # 14.4 m: roof / wall-walk level
-CORBEL_PROJ = 0.25   # parapet oversails the wall on corbels                         ASSUMPTION
+CORBEL_PROJ = 0.45   # parapet oversails the wall on an arched corbel table          DRAWING / ASSUMPTION
 PARAPET_T = 0.6      # parapet thickness
 PARAPET_H = 1.0      # breastwork height above the wall walk
 MERLON_H = 0.9
@@ -50,12 +50,12 @@ TURRET_Y = HY - 5.8                  # where the cross wall meets the west wall 
 TURRET_TOP = 18.8                    # rises above the parapet                        ASSUMPTION (board drawing)
 TURRET_CAP_H = 3.0
 
-DOOR_Y = 3.5                         # ground-floor door on the east wall              EVIDENCE (board: entered from east) / ASSUMPTION (position)
+DOOR_Y = 0.0                         # ground-floor door, centred on the east wall     EVIDENCE (board: entered from east)
 DOOR_W, DOOR_H = 1.4, 2.8
 BRIDGE_LEN, BRIDGE_W = 4.5, 1.8      # lowered drawbridge, chains to above the door    ASSUMPTION (board drawing)
 
-CHIMNEY_X0, CHIMNEY_X1 = -5.3, -2.7  # projection on the south wall (chimney breast   ASSUMPTION (board drawing)
-CHIMNEY_PROJ = 1.0                   #   or garderobe chute), stopping below the top
+CHIMNEY_X0, CHIMNEY_X1 = -1.3, 1.3   # centred projection on the south wall (chimney   ASSUMPTION (board drawing)
+CHIMNEY_PROJ = 1.0                   #   breast or garderobe chute), stopping below the top
 CHIMNEY_TOP = 11.0                   #   with a sloping top up to CHIMNEY_TOP + 1.2
 
 FLAG_POLE_H = 5.0                    # flag on the north-east corner of the roof       ASSUMPTION (board drawing)
@@ -207,6 +207,13 @@ def flag_texture(n=256):
 
 IMG["flag"] = save_image("flag_color", flag_texture())
 
+# Limewash: a thin off-white coat; the coursing still shows faintly through, with weathering
+cream = np.array([0.86, 0.83, 0.76])
+dirt = fbm(stone_rgb.shape[0], ((2, 0.5), (8, 0.3), (64, 0.2)))
+lime_rgb = (stone_rgb * 0.22 + cream * 0.78) * (0.88 + 0.14 * dirt)[..., None]
+IMG["lime"] = save_image("limewash_color", np.clip(lime_rgb, 0, 1))
+IMG["lime_n"] = save_image("limewash_normal", normal_from_height(stone_h, 2.5), noncolor=True)
+
 # ---------------------------------------------------------------------------
 # Materials
 # ---------------------------------------------------------------------------
@@ -245,6 +252,7 @@ def material(name, img=None, normal=None, color=(1, 1, 1), rough=0.9, nstrength=
 
 MAT = {
     "stone": material("Sandstone", IMG["stone"], IMG["stone_n"], rough=0.92),
+    "lime": material("Limewash", IMG["lime"], IMG["lime_n"], rough=0.95),
     "lead": material("Lead", IMG["lead"], rough=0.55),
     "wood": material("Oak", IMG["wood"], rough=0.85),
     "iron": material("Iron", color=(0.10, 0.10, 0.11), rough=0.6, metal=0.7),
@@ -334,6 +342,17 @@ def pointed_profile(w, h, steps=8):
     return pts
 
 
+def round_arch_profile(w, h, steps=10):
+    """Round-headed arch of clear width w and total height h."""
+    hs = max(0.0, h - w / 2)
+    pts = [(-w / 2, 0), (w / 2, 0), (w / 2, hs)]
+    for k in range(1, steps):
+        a = math.pi * k / steps
+        pts.append((w / 2 * math.cos(a), hs + w / 2 * math.sin(a)))
+    pts.append((-w / 2, hs))
+    return pts
+
+
 def merlons(acc, x0, y0, x1, y1, z0):
     """Merlons along an axis-aligned rectangle edge (x0,y0)-(x1,y1) given as the merlon footprint strip."""
     along_x = abs(x1 - x0) > abs(y1 - y0)
@@ -383,21 +402,41 @@ st.box(-HX - 0.12, -HY - 0.12, 0.5, HX + 0.12, HY + 0.12, 0.7)
 for k in range(1, STOREYS):
     z = k * STOREY
     st.box(-HX - 0.08, -HY - 0.08, z, HX + 0.08, HY + 0.08, z + 0.15)
-# Corbels and corbel course carrying the oversailing parapet
+# Arched corbel table carrying the oversailing parapet (the band of small arches under the
+# battlements in the board's drawing). A solid band is built here; the arches are cut out of
+# its underside further down, leaving corbels between them, each with a short tail below.
 zc = WALL_TOP - 0.4
-st.box(-OX, -OY, zc, OX, OY, WALL_TOP)
-spacing = 0.9
-for along, half, other in ((0, HX, HY), (1, HY, HX)):
-    count = int((2 * half) // spacing)
-    for k in range(count + 1):
-        p = -half + k * (2 * half) / count
-        for side in (-1, 1):
-            if along == 0:
-                y_in, y_out = sorted((side * other, side * (other + CORBEL_PROJ)))
-                st.box(p - 0.17, y_in, zc - 0.5, p + 0.17, y_out, zc)
-            else:
-                x_in, x_out = sorted((side * other, side * (other + CORBEL_PROJ)))
-                st.box(x_in, p - 0.17, zc - 0.5, x_out, p + 0.17, zc)
+TABLE_H = 0.8                 # depth of the arched band
+ARCH_SPAN = 1.2               # corbel spacing
+CORBEL_W = 0.34
+zb = zc - TABLE_H
+st.box(-OX, -OY, zb, OX, OY, WALL_TOP)
+
+
+def facade_box(acc, face, s0, s1, out0, out1, z0, z1):
+    """Box on a facade: s along the wall, 'out' measured outwards from the wall face."""
+    if face == "S":
+        acc.box(s0, -HY - out1, z0, s1, -HY - out0, z1)
+    elif face == "N":
+        acc.box(s0, HY + out0, z0, s1, HY + out1, z1)
+    elif face == "W":
+        acc.box(-HX - out1, s0, z0, -HX - out0, s1, z1)
+    else:
+        acc.box(HX + out0, s0, z0, HX + out1, s1, z1)
+
+
+ARCHES = []   # (facade, centre, clear width) for the cutter stage
+for face, half in (("S", HX), ("N", HX), ("W", HY), ("E", HY)):
+    n = max(2, round(2 * half / ARCH_SPAN))
+    step = 2 * half / n
+    for k in range(n + 1):
+        p = -half + k * step
+        facade_box(st, face, p - CORBEL_W / 2 + 0.03, p + CORBEL_W / 2 - 0.03, -0.05, CORBEL_PROJ - 0.12, zb - 0.32, zb)
+        if k < n:
+            c = p + step / 2
+            if face == "W" and abs(c - TURRET_Y) < TURRET_R + 0.7:
+                continue          # the stair turret rises through here
+            ARCHES.append((face, c, step - CORBEL_W))
 # Parapet breastwork + merlons
 zp0, zp1 = WALL_TOP, WALL_TOP + PARAPET_H
 st.box(-OX, -OY, zp0, OX, -OY + PARAPET_T, zp1)            # south
@@ -438,14 +477,15 @@ SLIT = rect_profile(0.2, 1.2)
 WINDOWS = [
     # (facade, position, sill height, profile)
     # Ground floor (storage): narrow slits
-    *[(f, s, 1.6, SLIT) for f, s in (("S", 0.5), ("S", 4.5), ("N", -4), ("N", 4),
-                                      ("W", -6), ("W", -1.5), ("E", -4))],
+    # South and east walls are symmetrical about the centred chimney breast and door
+    *[(f, s, 1.6, SLIT) for f, s in (("S", -4.5), ("S", 4.5), ("N", -4), ("N", 4),
+                                      ("W", -6), ("W", -1.5), ("E", -4.5), ("E", 4.5))],
     # First floor (hall): the largest windows
-    *[(f, s, 6.0, pointed_profile(1.0, 2.6)) for f, s in (("S", 0.5), ("S", 4.5), ("N", -3), ("N", 3),
-                                                           ("W", -6), ("W", -1.5), ("E", -3.5), ("E", 6.5))],
+    *[(f, s, 6.0, pointed_profile(1.0, 2.6)) for f, s in (("S", -4.5), ("S", 4.5), ("N", -3), ("N", 3),
+                                                           ("W", -6), ("W", -1.5), ("E", -4.5), ("E", 4.5))],
     # Second floor (chambers)
-    *[(f, s, 10.9, pointed_profile(0.8, 2.0)) for f, s in (("S", 0.5), ("S", 4.5), ("N", -3.5), ("N", 3.5),
-                                                            ("W", -5.5), ("W", -1), ("E", -2), ("E", 4))],
+    *[(f, s, 10.9, pointed_profile(0.8, 2.0)) for f, s in (("S", -4.5), ("S", 4.5), ("N", -3.5), ("N", 3.5),
+                                                            ("W", -5.5), ("W", -1), ("E", -4.5), ("E", 4.5))],
 ]
 for f, s, z, prof in WINDOWS:
     win.prism(prof, -0.4, 0.55, facade(f, s, z))
@@ -471,7 +511,13 @@ rec = Acc()
 rec.prism(rect_profile(BRIDGE_W + 0.3, DOOR_H + 1.7), -0.4, 0.2, facade("E", DOOR_Y, 0.0))
 recess = rec.to_object("RecessCutter", [MAT["stone"]])
 
-for cutter in (windows, doors, recess):
+# Arches cut into the underside of the corbel table (outside the wall face only)
+arc = Acc()
+for face, c, width in ARCHES:
+    arc.prism(round_arch_profile(width, TABLE_H - 0.28), -(CORBEL_PROJ + 0.3), -0.01, facade(face, c, zb - 0.01))
+arches = arc.to_object("ArchCutter", [MAT["stone"]])
+
+for cutter in (windows, doors, recess, arches):
     mod = stone.modifiers.new(cutter.name, "BOOLEAN")
     mod.operation = "DIFFERENCE"
     mod.solver = "EXACT"
@@ -549,7 +595,7 @@ stone.modifiers.clear()
 old = stone.data
 stone.data = me
 bpy.data.meshes.remove(old)
-for ob in (windows, doors, recess):
+for ob in (windows, doors, recess, arches):
     bpy.data.objects.remove(ob, do_unlink=True)
 
 
@@ -612,8 +658,18 @@ def export(path, scale):
     print(f"Exported {path} ({os.path.getsize(path) / 1024:,.0f} KB)")
 
 
-export(os.path.join(MODELS, f"{name}-tabletop.glb"), TABLETOP_SCALE)
-export(os.path.join(MODELS, f"{name}-fullsize.glb"), 1.0)
+def set_finish(mat):
+    """Swap the wall finish (bare sandstone or limewash) on the masonry."""
+    for i, m in enumerate(stone.data.materials):
+        if m in (MAT["stone"], MAT["lime"]):
+            stone.data.materials[i] = mat
+
+
+for finish, mat in (("bare", MAT["stone"]), ("limewash", MAT["lime"])):
+    set_finish(mat)
+    export(os.path.join(MODELS, f"{name}-{finish}-tabletop.glb"), TABLETOP_SCALE)
+    export(os.path.join(MODELS, f"{name}-{finish}-fullsize.glb"), 1.0)
+set_finish(MAT["stone"])
 root.scale = (1, 1, 1)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BUILD, f"{name}.blend"))
 print("Done.")

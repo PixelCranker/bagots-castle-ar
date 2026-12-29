@@ -24,6 +24,13 @@
       background: rgba(255,255,255,.9); border-radius: 12px; padding: 10px 14px; font-size: 0.85rem; text-align: center; }
     model-viewer[ar-status="session-started"] .no-ar { display: none; }
     .progress { position: absolute; left: 0; top: 0; height: 4px; background: var(--accent); width: 0; transition: width .2s; }
+    .finish { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex;
+      background: rgba(255,255,255,.88); border-radius: 999px; padding: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+    .finish button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.85rem;
+      padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+    .finish button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+    .finish-note { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%;
+      font-size: 0.78rem; text-align: center; opacity: 0.75; }
     footer { padding: 10px 20px 18px; font-size: 0.8rem; opacity: 0.7; }
     footer a { color: var(--accent); }
   </style>
@@ -31,13 +38,13 @@
 <body>
   <header>
     <h1>Bagot's Castle</h1>
-    <p>Reconstruction v2: the 1380s–90s tower house. Some details are educated guesses.</p>
+    <p>Reconstruction v3: the 1380s–90s tower house. Some details are educated guesses.</p>
   </header>
 
   <model-viewer
     id="castle"
-    src="models/bagots-tower-v2-tabletop.glb"
-    alt="Reconstruction of Bagot's Castle tower house, version 2"
+    src="models/bagots-tower-v3-bare-tabletop.glb"
+    alt="Reconstruction of Bagot's Castle tower house, version 3"
     ar
     ar-modes="webxr scene-viewer quick-look"
     ar-placement="floor"
@@ -53,6 +60,11 @@
     camera-orbit="-25deg 75deg auto"
     tone-mapping="neutral">
     <div class="progress" slot="progress-bar"></div>
+    <div class="finish" role="group" aria-label="Wall finish">
+      <button type="button" data-finish="bare" aria-pressed="true">Bare stone</button>
+      <button type="button" data-finish="limewash" aria-pressed="false">Limewashed</button>
+    </div>
+    <p class="finish-note" id="finish-note">As the stone looks today.</p>
     <button class="ar-button" slot="ar-button">View in your space</button>
     <div class="no-ar" id="no-ar" hidden>Open this page on a phone to see the castle in AR.</div>
   </model-viewer>
@@ -67,6 +79,7 @@
     const noAr = document.getElementById('no-ar');
     const bar = mv.querySelector('.progress');
     mv.addEventListener('progress', (e) => {
+      if (e.detail.totalProgress < 1) bar.style.opacity = 1;
       bar.style.width = `${e.detail.totalProgress * 100}%`;
       if (e.detail.totalProgress === 1) setTimeout(() => (bar.style.opacity = 0), 300);
     });
@@ -74,6 +87,20 @@
       bar.style.opacity = 0;
       if (!mv.canActivateAR) noAr.hidden = false;
     });
+
+    // Switch the wall finish. AR opens whichever version is showing.
+    const notes = {
+      bare: 'As the stone looks today.',
+      limewash: 'Many castles were coated in limewash. We don\u2019t yet know if this one was.',
+    };
+    for (const btn of document.querySelectorAll('.finish button')) {
+      btn.addEventListener('click', () => {
+        const finish = btn.dataset.finish;
+        for (const b of document.querySelectorAll('.finish button')) b.setAttribute('aria-pressed', String(b === btn));
+        document.getElementById('finish-note').textContent = notes[finish];
+        mv.src = `models/bagots-tower-v3-${finish}-tabletop.glb`;
+      });
+    }
   </script>
 </body>
 </html>

@@ -8,8 +8,8 @@ Live site: https://pixelcranker.github.io/bagots-castle-ar/ (QR code: `/qr.html`
 |---|---|
 | `index.html` | The page the QR code opens. Uses Google's `<model-viewer>`: Android opens Scene Viewer/WebXR, iPhone opens AR Quick Look (the iPhone `.usdz` is generated automatically from the `.glb`). |
 | `qr.html` | Shows a printable QR code for the site's address. |
-| `models/bagots-tower-v2-tabletop.glb` | **Reconstruction v2** at 1:40 scale (used by the page). |
-| `models/bagots-tower-v2-fullsize.glb` | The same model at real size, for on-site AR later. |
+| `models/bagots-tower-v3-{bare,limewash}-tabletop.glb` | **Reconstruction v3** at 1:40 scale, bare stone and limewashed (the page switches between them). |
+| `models/bagots-tower-v3-{bare,limewash}-fullsize.glb` | The same models at real size, for on-site AR later. |
 | `docs/reconstruction-notes.md` | What every part of the model is based on (evidence vs. assumption), with questions for the volunteers. |
 | `tools/build_tower.py` | Builds the tower in Blender from the dimensions at the top of the file. |
 | `Reff/` | Reference photos, site plan and map (kept on this PC only, not published: third-party images). |
