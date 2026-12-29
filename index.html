@@ -31,13 +31,13 @@
 <body>
   <header>
     <h1>Bagot's Castle</h1>
-    <p>Reconstruction v1: the 1380s–90s tower house. Some details are educated guesses.</p>
+    <p>Reconstruction v2: the 1380s–90s tower house. Some details are educated guesses.</p>
   </header>
 
   <model-viewer
     id="castle"
-    src="models/bagots-tower-v1-tabletop.glb"
-    alt="Reconstruction of Bagot's Castle tower house, version 1"
+    src="models/bagots-tower-v2-tabletop.glb"
+    alt="Reconstruction of Bagot's Castle tower house, version 2"
     ar
     ar-modes="webxr scene-viewer quick-look"
     ar-placement="floor"
@@ -46,10 +46,11 @@
     touch-action="pan-y"
     auto-rotate
     auto-rotate-delay="1500"
-    camera-orbit="35deg 70deg auto"
     shadow-intensity="1"
     shadow-softness="0.8"
-    exposure="0.75"
+    exposure="0.9"
+    environment-image="legacy"
+    camera-orbit="-25deg 75deg auto"
     tone-mapping="neutral">
     <div class="progress" slot="progress-bar"></div>
     <button class="ar-button" slot="ar-button">View in your space</button>
