@@ -83,9 +83,25 @@
       bar.style.width = `${e.detail.totalProgress * 100}%`;
       if (e.detail.totalProgress === 1) setTimeout(() => (bar.style.opacity = 0), 300);
     });
+    // View to put back after switching finish (both models are the same shape and size).
+    let keepView = null;
+
     mv.addEventListener('load', () => {
       bar.style.opacity = 0;
       if (!mv.canActivateAR) noAr.hidden = false;
+      if (keepView) {
+        mv.cameraOrbit = keepView.orbit;
+        mv.cameraTarget = keepView.target;
+        mv.fieldOfView = keepView.fov;
+        mv.jumpCameraToGoal();
+        mv.resetTurntableRotation(keepView.turntable);   // auto-rotate spins the model itself
+        keepView = null;
+      }
+    });
+
+    // Fetch the other finish in the background so switching is instant.
+    window.addEventListener('load', () => {
+      fetch('models/bagots-tower-v3-limewash-tabletop.glb').catch(() => {});
     });
 
     // Switch the wall finish. AR opens whichever version is showing.
@@ -98,7 +114,15 @@
         const finish = btn.dataset.finish;
         for (const b of document.querySelectorAll('.finish button')) b.setAttribute('aria-pressed', String(b === btn));
         document.getElementById('finish-note').textContent = notes[finish];
-        mv.src = `models/bagots-tower-v3-${finish}-tabletop.glb`;
+        const src = `models/bagots-tower-v3-${finish}-tabletop.glb`;
+        if (mv.src.endsWith(src)) return;
+        keepView = {
+          orbit: mv.getCameraOrbit().toString(),
+          target: mv.getCameraTarget().toString(),
+          fov: `${mv.getFieldOfView()}deg`,
+          turntable: mv.turntableRotation,
+        };
+        mv.src = src;
       });
     }
   </script>
