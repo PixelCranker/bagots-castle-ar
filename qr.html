@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR code: Bagot's Castle AR</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4efe6; color: #2b2620;
+      display: flex; flex-direction: column; align-items: center; padding: 32px 16px; gap: 16px; }
+    h1 { font-family: Georgia, serif; margin: 0; font-size: 1.6rem; }
+    .card { background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.08); text-align: center; }
+    #qr svg { width: 280px; height: 280px; display: block; }
+    .hint { font-size: 0.95rem; margin: 12px 0 0; }
+    label { font-size: 0.85rem; display: block; margin-bottom: 4px; }
+    input { width: min(480px, 90vw); padding: 8px 10px; font-size: 0.9rem; border: 1px solid #c9bfae; border-radius: 8px; }
+    .warn { color: #8a3b12; font-size: 0.85rem; max-width: 480px; text-align: center; }
+    @media print { .controls, .warn { display: none; } body { background: #fff; } .card { box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <h1>See Bagot's Castle in AR</h1>
+  <div class="card">
+    <div id="qr"></div>
+    <p class="hint">Scan with your phone camera</p>
+  </div>
+  <div class="controls">
+    <label for="url">Link in the QR code</label>
+    <input id="url" type="url">
+  </div>
+  <p class="warn" id="warn" hidden>This is a local address, so phones can't open it. Once the site is online, open this page from its public address (or paste that address above).</p>
+
+  <script>
+    const input = document.getElementById('url');
+    const warn = document.getElementById('warn');
+    input.value = new URL('./', location.href).href;
+
+    function render() {
+      const qr = qrcode(0, 'M');
+      qr.addData(input.value.trim());
+      qr.make();
+      document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+      const host = (() => { try { return new URL(input.value).hostname; } catch { return ''; } })();
+      warn.hidden = !(host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:');
+    }
+    input.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
